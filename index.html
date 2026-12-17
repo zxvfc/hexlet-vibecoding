@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Калькулятор калорий</title>
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Калькулятор калорий</h1>
+      <p class="subtitle">Суточная норма калорий и БЖУ по формуле Миффлина — Сан Жеора</p>
+    </header>
+
+    <form id="calc-form" class="card" novalidate>
+      <fieldset class="field">
+        <legend>Пол</legend>
+        <div class="segmented">
+          <label><input type="radio" name="sex" value="female" checked><span>Женский</span></label>
+          <label><input type="radio" name="sex" value="male"><span>Мужской</span></label>
+        </div>
+        <small class="error" data-error-for="sex"></small>
+      </fieldset>
+
+      <div class="row">
+        <label class="field">
+          <span>Возраст, лет</span>
+          <input name="age" type="number" inputmode="numeric" min="14" max="100" placeholder="30">
+          <small class="error" data-error-for="age"></small>
+        </label>
+        <label class="field">
+          <span>Вес, кг</span>
+          <input name="weight" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="70">
+          <small class="error" data-error-for="weight"></small>
+        </label>
+        <label class="field">
+          <span>Рост, см</span>
+          <input name="height" type="number" inputmode="numeric" min="120" max="250" placeholder="170">
+          <small class="error" data-error-for="height"></small>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Физическая активность</span>
+        <select name="activity"></select>
+        <small class="error" data-error-for="activity"></small>
+      </label>
+
+      <fieldset class="field">
+        <legend>Цель</legend>
+        <div class="segmented">
+          <label><input type="radio" name="goal" value="lose"><span>Похудеть</span></label>
+          <label><input type="radio" name="goal" value="maintain" checked><span>Поддерживать</span></label>
+          <label><input type="radio" name="goal" value="gain"><span>Набрать</span></label>
+        </div>
+        <small class="error" data-error-for="goal"></small>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" class="primary">Рассчитать</button>
+        <button type="reset" class="secondary">Сбросить</button>
+      </div>
+    </form>
+
+    <section id="result" class="card result" hidden aria-live="polite">
+      <div class="headline">
+        <span class="label">Ваша норма · <span data-goal></span></span>
+        <span class="value"><span data-calories></span> <small>ккал/день</small></span>
+      </div>
+
+      <dl class="stats">
+        <div><dt>Базовый обмен (BMR)</dt><dd data-bmr></dd></div>
+        <div><dt>Расход с учётом активности</dt><dd data-tdee></dd></div>
+        <div><dt>Индекс массы тела</dt><dd data-bmi></dd></div>
+      </dl>
+
+      <h2>Белки, жиры, углеводы</h2>
+      <div class="macro-bar" aria-hidden="true">
+        <span class="p"></span><span class="f"></span><span class="c"></span>
+      </div>
+      <ul class="macros">
+        <li><i class="dot p"></i>Белки <b data-protein></b></li>
+        <li><i class="dot f"></i>Жиры <b data-fat></b></li>
+        <li><i class="dot c"></i>Углеводы <b data-carbs></b></li>
+      </ul>
+
+      <p class="note" data-note hidden>
+        Расчётная норма оказалась ниже безопасного минимума, поэтому показан минимум.
+        Для сильного снижения калорийности посоветуйтесь с врачом.
+      </p>
+    </section>
+
+    <footer>
+      Расчёт ориентировочный и не заменяет консультацию специалиста.
+    </footer>
+  </main>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
