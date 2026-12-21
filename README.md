@@ -18,9 +18,10 @@
 npm start
 ```
 
-### Тесты
+### Проверки
 
 ```bash
+npm run lint
 npm test
 ```
 
