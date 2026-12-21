@@ -141,7 +141,6 @@ button {
 .dot.c { background: var(--carbs); }
 
 .timeline { margin: 0; }
-.timeline b { font-variant-numeric: tabular-nums; }
 
 .note { margin: 16px 0 0; padding: 12px; border-radius: 8px; background: var(--accent-soft); font-size: 0.9rem; }
 

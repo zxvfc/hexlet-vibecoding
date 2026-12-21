@@ -24,14 +24,15 @@ function readForm() {
   };
 }
 
-// Целевой вес необязателен: без него срок не считаем.
 function timelineFor(input) {
-  if (Number.isNaN(input.targetWeight)) return null;
+  const targetWeightOmitted = Number.isNaN(input.targetWeight);
+  if (targetWeightOmitted) return null;
   return calculateGoalTimeline({
     currentWeight: input.weight,
     targetWeight: input.targetWeight,
     weeklyRate: input.weeklyRate,
     height: input.height,
+    goal: input.goal,
     startDate: new Date(),
   });
 }
@@ -66,8 +67,9 @@ function timelineText({ direction, weightDiff, weeks, targetDate }) {
 
 function renderTimeline(timeline) {
   const block = result.querySelector('[data-timeline]');
-  block.hidden = timeline === null;
-  if (timeline === null) return;
+  const timelineReady = timeline?.ok === true;
+  block.hidden = !timelineReady;
+  if (!timelineReady) return;
   block.querySelector('[data-timeline-text]').textContent = timelineText(timeline);
   block.querySelector('[data-low-bmi]').hidden = !timeline.lowTargetBmi;
 }
@@ -100,14 +102,13 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   const input = readForm();
   const res = calculate(input);
-  const timeline = timelineFor(input);
-  if (!res.ok || timeline?.ok === false) {
-    // Ошибки основного расчёта важнее: текущий вес и рост проверяются там.
-    showErrors({ ...timeline?.errors, ...res.errors });
+  if (!res.ok) {
+    showErrors(res.errors);
     result.hidden = true;
     return;
   }
-  showErrors({});
+  const timeline = timelineFor(input);
+  showErrors(timeline?.errors ?? {});
   render(res, input.goal, timeline);
   result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });

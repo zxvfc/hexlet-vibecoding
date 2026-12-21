@@ -100,18 +100,35 @@ test('некорректный рост', () => {
   assert.deepEqual(Object.keys(res.errors), ['height']);
 });
 
+const localDay = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+
 test('дата достижения цели считается от переданной даты', () => {
-  const startDate = new Date('2027-01-01T00:00:00Z');
+  const startDate = new Date(2027, 0, 1);
   const res = calculateGoalTimeline({ currentWeight: 80, targetWeight: 70, weeklyRate: 0.5, startDate });
   assert.equal(res.weeks, 20);
-  assert.equal(res.targetDate.toISOString().slice(0, 10), '2027-05-21');
-  assert.equal(startDate.toISOString().slice(0, 10), '2027-01-01', 'исходная дата не меняется');
+  assert.deepEqual(localDay(res.targetDate), [2027, 5, 21]);
+  assert.deepEqual(localDay(startDate), [2027, 1, 1], 'исходная дата не меняется');
 });
 
 test('при достигнутой цели дата достижения равна стартовой', () => {
-  const startDate = new Date('2027-01-01T00:00:00Z');
+  const startDate = new Date(2027, 0, 1);
   const res = calculateGoalTimeline({ currentWeight: 70, targetWeight: 70, weeklyRate: 0.5, startDate });
-  assert.equal(res.targetDate.toISOString().slice(0, 10), '2027-01-01');
+  assert.deepEqual(localDay(res.targetDate), [2027, 1, 1]);
+});
+
+test('переход на зимнее время не сдвигает дату достижения на день', (t) => {
+  const originalTimeZone = process.env.TZ;
+  process.env.TZ = 'Europe/Berlin';
+  t.after(() => {
+    if (originalTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimeZone;
+  });
+  const halfPastMidnightBeforeFallBack = new Date(2027, 9, 1, 0, 30);
+  const res = calculateGoalTimeline({
+    currentWeight: 80, targetWeight: 75, weeklyRate: 1, startDate: halfPastMidnightBeforeFallBack,
+  });
+  assert.equal(res.weeks, 5);
+  assert.deepEqual(localDay(res.targetDate), [2027, 11, 5]);
 });
 
 test('без стартовой даты дата достижения не возвращается', () => {
@@ -127,11 +144,52 @@ test('дробный вес: разница округляется до 0.1 кг
   assert.equal(res.weeks, 11);
 });
 
-test('дробный вес: ошибка плавающей точки не добавляет лишнюю неделю', () => {
-  // 80.3 - 75.1 = 5.200000000000003, а 5.200000000000003 / 0.4 = 13.000000000000007
+test('дробный вес: погрешность в 80.3 − 75.1 и в делении на 0.4 не добавляет лишнюю неделю', () => {
   assert.equal(calculateGoalTimeline({ currentWeight: 80.3, targetWeight: 75.1, weeklyRate: 0.4 }).weeks, 13);
-  // 70.7 - 70 = 0.7000000000000028
+});
+
+test('дробный вес: погрешность в 70.7 − 70 не добавляет лишнюю неделю', () => {
   assert.equal(calculateGoalTimeline({ currentWeight: 70.7, targetWeight: 70, weeklyRate: 0.7 }).weeks, 1);
-  // 60.1 - 60 = 0.10000000000000142
+});
+
+test('дробный вес: погрешность в 60.1 − 60 не добавляет лишнюю неделю', () => {
   assert.equal(calculateGoalTimeline({ currentWeight: 60, targetWeight: 60.1, weeklyRate: 0.1 }).weeks, 1);
+});
+
+test('пустой рост: просим ввести число, как в основной валидации', () => {
+  const res = calculateGoalTimeline({ currentWeight: 80, targetWeight: 70, weeklyRate: 0.5, height: NaN });
+  assert.equal(res.ok, false);
+  assert.equal(res.errors.height, 'Рост: введите число');
+});
+
+test('цель «Похудеть» с целевым весом больше текущего — ошибка', () => {
+  const res = calculateGoalTimeline({ currentWeight: 70, targetWeight: 75, weeklyRate: 0.5, goal: 'lose' });
+  assert.equal(res.ok, false);
+  assert.deepEqual(Object.keys(res.errors), ['targetWeight']);
+});
+
+test('цель «Набрать» с целевым весом меньше текущего — ошибка', () => {
+  const res = calculateGoalTimeline({ currentWeight: 70, targetWeight: 65, weeklyRate: 0.5, goal: 'gain' });
+  assert.equal(res.ok, false);
+  assert.deepEqual(Object.keys(res.errors), ['targetWeight']);
+});
+
+test('цель «Поддерживать» с целевым весом, отличным от текущего, — ошибка', () => {
+  for (const targetWeight of [65, 75]) {
+    const res = calculateGoalTimeline({ currentWeight: 70, targetWeight, weeklyRate: 0.5, goal: 'maintain' });
+    assert.equal(res.ok, false, `targetWeight = ${targetWeight}`);
+    assert.deepEqual(Object.keys(res.errors), ['targetWeight']);
+  }
+});
+
+test('цель совпадает с направлением изменения веса', () => {
+  const cases = [
+    { goal: 'lose', currentWeight: 80, targetWeight: 70 },
+    { goal: 'gain', currentWeight: 60, targetWeight: 65 },
+    { goal: 'maintain', currentWeight: 70, targetWeight: 70 },
+  ];
+  for (const { goal, currentWeight, targetWeight } of cases) {
+    const res = calculateGoalTimeline({ currentWeight, targetWeight, weeklyRate: 0.5, goal });
+    assert.equal(res.ok, true, `goal = ${goal}`);
+  }
 });
