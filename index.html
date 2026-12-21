@@ -57,6 +57,24 @@
         <small class="error" data-error-for="goal"></small>
       </fieldset>
 
+      <div class="row row-2">
+        <label class="field">
+          <span>Целевой вес, кг <small class="optional">необязательно</small></span>
+          <input name="targetWeight" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="65">
+          <small class="error" data-error-for="targetWeight"></small>
+        </label>
+        <label class="field">
+          <span>Темп, кг в неделю</span>
+          <select name="weeklyRate">
+            <option value="0.25">0,25</option>
+            <option value="0.5" selected>0,5</option>
+            <option value="0.75">0,75 — только для похудения</option>
+            <option value="1">1 — только для похудения</option>
+          </select>
+          <small class="error" data-error-for="weeklyRate"></small>
+        </label>
+      </div>
+
       <div class="actions">
         <button type="submit" class="primary">Рассчитать</button>
         <button type="reset" class="secondary">Сбросить</button>
@@ -89,6 +107,15 @@
         Расчётная норма оказалась ниже безопасного минимума, поэтому показан минимум.
         Для сильного снижения калорийности посоветуйтесь с врачом.
       </p>
+
+      <div data-timeline hidden>
+        <h2>Срок достижения цели</h2>
+        <p class="timeline" data-timeline-text></p>
+        <p class="note" data-low-bmi hidden>
+          Индекс массы тела при целевом весе будет ниже 18,5 — это недостаточный вес.
+          Обсудите такую цель с врачом.
+        </p>
+      </div>
     </section>
 
     <footer>

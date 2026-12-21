@@ -28,19 +28,23 @@ const LIMITS = {
   height: [120, 250],
 };
 
+const UNDERWEIGHT_BMI = 18.5;
+
 const FIELD_NAMES = { age: 'Возраст', weight: 'Вес', height: 'Рост' };
+
+function rangeError(value, [min, max], label) {
+  if (!Number.isFinite(value)) return `${label}: введите число`;
+  if (value < min || value > max) return `${label}: допустимо от ${min} до ${max}`;
+  return null;
+}
 
 export function validate({ sex, age, weight, height, activity, goal }) {
   const errors = {};
   if (sex !== 'male' && sex !== 'female') errors.sex = 'Укажите пол';
 
   for (const [key, value] of Object.entries({ age, weight, height })) {
-    const [min, max] = LIMITS[key];
-    if (!Number.isFinite(value)) {
-      errors[key] = `${FIELD_NAMES[key]}: введите число`;
-    } else if (value < min || value > max) {
-      errors[key] = `${FIELD_NAMES[key]}: допустимо от ${min} до ${max}`;
-    }
+    const error = rangeError(value, LIMITS[key], FIELD_NAMES[key]);
+    if (error) errors[key] = error;
   }
 
   if (!(activity in ACTIVITY_LEVELS)) errors.activity = 'Выберите уровень активности';
@@ -81,8 +85,7 @@ export function calculate(input) {
   const rawTarget = tdee * (1 + GOALS[input.goal].modifier);
   const calories = Math.round(Math.max(minCalories, rawTarget));
 
-  const heightM = input.height / 100;
-  const bmi = input.weight / (heightM * heightM);
+  const bmi = bmiOf(input.weight, input.height);
 
   return {
     ok: true,
@@ -96,8 +99,106 @@ export function calculate(input) {
   };
 }
 
+const SAFE_MAX_WEEKLY_RATE_KG = { lose: 1, gain: 0.5 };
+
+const WEIGHT_FRACTION_DIGITS = 1;
+const WEEKS_FRACTION_DIGITS = 6;
+const DAYS_PER_WEEK = 7;
+
+const GOAL_FOR_DIRECTION = { lose: 'lose', gain: 'gain', reached: 'maintain' };
+
+const GOAL_MISMATCH_MESSAGES = {
+  lose: 'Целевой вес: при цели «Похудеть» он должен быть меньше текущего',
+  gain: 'Целевой вес: при цели «Набрать» он должен быть больше текущего',
+  maintain: 'Целевой вес: при цели «Поддерживать» он должен совпадать с текущим',
+};
+
+const TIMELINE_FIELD_NAMES = { currentWeight: 'Текущий вес', targetWeight: 'Целевой вес' };
+
+function validateGoalTimeline({ currentWeight, targetWeight, weeklyRate, height, goal }) {
+  const errors = {};
+
+  for (const [key, value] of Object.entries({ currentWeight, targetWeight })) {
+    const error = rangeError(value, LIMITS.weight, TIMELINE_FIELD_NAMES[key]);
+    if (error) errors[key] = error;
+  }
+
+  if (height !== undefined) {
+    const error = rangeError(height, LIMITS.height, FIELD_NAMES.height);
+    if (error) errors.height = error;
+  }
+
+  const weightsValid = !errors.currentWeight && !errors.targetWeight;
+  const direction = weightsValid ? goalDirection(currentWeight, targetWeight) : null;
+
+  if (direction && goal !== undefined && GOAL_FOR_DIRECTION[direction] !== goal) {
+    errors.targetWeight = GOAL_MISMATCH_MESSAGES[goal];
+  }
+
+  const rateIrrelevant = direction === 'reached';
+  if (rateIrrelevant) return errors;
+
+  if (!Number.isFinite(weeklyRate) || weeklyRate <= 0) {
+    errors.weeklyRate = 'Темп: введите положительное число';
+  } else if (direction && weeklyRate > SAFE_MAX_WEEKLY_RATE_KG[direction]) {
+    errors.weeklyRate = `Темп: не больше ${SAFE_MAX_WEEKLY_RATE_KG[direction].toLocaleString('ru-RU')} кг в неделю`;
+  }
+  return errors;
+}
+
+function withoutFloatNoise(value, fractionDigits) {
+  const scale = 10 ** fractionDigits;
+  return Math.round(value * scale) / scale;
+}
+
+function weightDiffKg(currentWeight, targetWeight) {
+  return withoutFloatNoise(Math.abs(targetWeight - currentWeight), WEIGHT_FRACTION_DIGITS);
+}
+
+function goalDirection(currentWeight, targetWeight) {
+  if (weightDiffKg(currentWeight, targetWeight) === 0) return 'reached';
+  return targetWeight < currentWeight ? 'lose' : 'gain';
+}
+
+function weeksToGoal(weightDiff, weeklyRate) {
+  return Math.ceil(withoutFloatNoise(weightDiff / weeklyRate, WEEKS_FRACTION_DIGITS));
+}
+
+function addWeeks(date, weeks) {
+  const result = new Date(date);
+  result.setDate(result.getDate() + weeks * DAYS_PER_WEEK);
+  return result;
+}
+
+export function calculateGoalTimeline(input) {
+  const errors = validateGoalTimeline(input);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const { currentWeight, targetWeight, weeklyRate, height, startDate } = input;
+  const direction = goalDirection(currentWeight, targetWeight);
+  const weightDiff = weightDiffKg(currentWeight, targetWeight);
+  const weeks = direction === 'reached' ? 0 : weeksToGoal(weightDiff, weeklyRate);
+
+  const result = { ok: true, direction, weightDiff, weeks, lowTargetBmi: false };
+
+  if (height !== undefined) {
+    result.lowTargetBmi = bmiOf(targetWeight, height) < UNDERWEIGHT_BMI;
+  }
+
+  if (startDate !== undefined) {
+    result.targetDate = addWeeks(startDate, weeks);
+  }
+
+  return result;
+}
+
+function bmiOf(weight, height) {
+  const heightM = height / 100;
+  return weight / (heightM * heightM);
+}
+
 export function bmiCategory(bmi) {
-  if (bmi < 18.5) return 'Недостаточный вес';
+  if (bmi < UNDERWEIGHT_BMI) return 'Недостаточный вес';
   if (bmi < 25) return 'Норма';
   if (bmi < 30) return 'Избыточный вес';
   return 'Ожирение';
