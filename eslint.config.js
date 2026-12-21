@@ -11,7 +11,6 @@ export default defineConfig([
     plugins: { local: { rules: { 'no-comments': noComments } } },
     rules: { 'local/no-comments': 'error' },
   },
-  // calculator.js не получает браузерных глобалов: обращение к document/window — ошибка no-undef.
   { files: ['src/app.js'], languageOptions: { globals: globals.browser } },
   { files: ['tests/**/*.js', 'eslint.config.js'], languageOptions: { globals: globals.node } },
 ]);

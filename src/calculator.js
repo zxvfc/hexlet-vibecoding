@@ -1,5 +1,3 @@
-// Чистая логика расчёта калорий: без DOM, чтобы её можно было тестировать.
-
 export const ACTIVITY_LEVELS = {
   sedentary: { factor: 1.2, label: 'Минимальная (сидячая работа, без спорта)' },
   light: { factor: 1.375, label: 'Лёгкая (тренировки 1–3 раза в неделю)' },
@@ -14,7 +12,6 @@ export const GOALS = {
   gain: { modifier: 0.15, label: 'Набор массы' },
 };
 
-// Граммы белка и жира на кг веса; углеводы — остаток калорий.
 const MACRO_RULES = {
   lose: { proteinPerKg: 2.0, fatPerKg: 0.8 },
   maintain: { proteinPerKg: 1.6, fatPerKg: 1.0 },
@@ -22,6 +19,8 @@ const MACRO_RULES = {
 };
 
 const KCAL_PER_GRAM = { protein: 4, fat: 9, carbs: 4 };
+
+const MIN_CARBS_KCAL_SHARE = 0.2;
 
 const LIMITS = {
   age: [14, 100],
@@ -49,7 +48,6 @@ export function validate({ sex, age, weight, height, activity, goal }) {
   return errors;
 }
 
-// Базовый обмен веществ по формуле Миффлина — Сан Жеора.
 export function calculateBmr({ sex, age, weight, height }) {
   const base = 10 * weight + 6.25 * height - 5 * age;
   return sex === 'male' ? base + 5 : base - 161;
@@ -60,9 +58,7 @@ export function calculateMacros(calories, weight, goal) {
   let protein = Math.round(rule.proteinPerKg * weight);
   let fat = Math.round(rule.fatPerKg * weight);
 
-  // Если белок и жир «съедают» почти все калории (большой вес при дефиците),
-  // ограничиваем их долю, чтобы на углеводы осталось не меньше 20 %.
-  const maxProteinFatKcal = calories * 0.8;
+  const maxProteinFatKcal = calories * (1 - MIN_CARBS_KCAL_SHARE);
   const proteinFatKcal = protein * KCAL_PER_GRAM.protein + fat * KCAL_PER_GRAM.fat;
   if (proteinFatKcal > maxProteinFatKcal) {
     const scale = maxProteinFatKcal / proteinFatKcal;
