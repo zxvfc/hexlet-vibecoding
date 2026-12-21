@@ -100,6 +100,81 @@ export function calculate(input) {
   };
 }
 
+// Безопасный максимальный темп изменения веса, кг в неделю.
+const MAX_WEEKLY_RATE = { lose: 1, gain: 0.5 };
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function validateGoalTimeline({ currentWeight, targetWeight, weeklyRate, height }) {
+  const errors = {};
+  const [minWeight, maxWeight] = LIMITS.weight;
+  const labels = { currentWeight: 'Текущий вес', targetWeight: 'Целевой вес' };
+
+  for (const [key, value] of Object.entries({ currentWeight, targetWeight })) {
+    if (!Number.isFinite(value)) {
+      errors[key] = `${labels[key]}: введите число`;
+    } else if (value < minWeight || value > maxWeight) {
+      errors[key] = `${labels[key]}: допустимо от ${minWeight} до ${maxWeight}`;
+    }
+  }
+
+  if (height !== undefined) {
+    const [min, max] = LIMITS.height;
+    if (!Number.isFinite(height) || height < min || height > max) {
+      errors.height = `${FIELD_NAMES.height}: допустимо от ${min} до ${max}`;
+    }
+  }
+
+  const weightsValid = !errors.currentWeight && !errors.targetWeight;
+  const direction = weightsValid ? goalDirection(currentWeight, targetWeight) : null;
+  // Если цель уже достигнута, темп ни на что не влияет.
+  if (direction === 'reached') return errors;
+
+  if (!Number.isFinite(weeklyRate) || weeklyRate <= 0) {
+    errors.weeklyRate = 'Темп: введите положительное число';
+  } else if (direction && weeklyRate > MAX_WEEKLY_RATE[direction]) {
+    errors.weeklyRate = `Темп: не больше ${MAX_WEEKLY_RATE[direction].toLocaleString('ru-RU')} кг в неделю`;
+  }
+  return errors;
+}
+
+// Разница округляется до 0,1 кг, чтобы убрать артефакты плавающей точки (80.3 − 75.1).
+function roundedWeightDiff(currentWeight, targetWeight) {
+  return Math.round(Math.abs(targetWeight - currentWeight) * 10) / 10;
+}
+
+function goalDirection(currentWeight, targetWeight) {
+  if (roundedWeightDiff(currentWeight, targetWeight) === 0) return 'reached';
+  return targetWeight < currentWeight ? 'lose' : 'gain';
+}
+
+export function calculateGoalTimeline(input) {
+  const errors = validateGoalTimeline(input);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const { currentWeight, targetWeight, weeklyRate, height, startDate } = input;
+  const direction = goalDirection(currentWeight, targetWeight);
+  const weightDiff = roundedWeightDiff(currentWeight, targetWeight);
+  // Деление тоже может дать 3.0000000000000004 (0.9 / 0.3), поэтому сначала
+  // отбрасываем погрешность и только потом округляем неполную неделю вверх.
+  const weeks = direction === 'reached'
+    ? 0
+    : Math.ceil(Math.round((weightDiff / weeklyRate) * 1e6) / 1e6);
+
+  const result = { ok: true, direction, weightDiff, weeks, lowTargetBmi: false };
+
+  if (height !== undefined) {
+    const heightM = height / 100;
+    result.lowTargetBmi = targetWeight / (heightM * heightM) < 18.5;
+  }
+
+  if (startDate !== undefined) {
+    result.targetDate = new Date(startDate.getTime() + weeks * 7 * MS_PER_DAY);
+  }
+
+  return result;
+}
+
 export function bmiCategory(bmi) {
   if (bmi < 18.5) return 'Недостаточный вес';
   if (bmi < 25) return 'Норма';

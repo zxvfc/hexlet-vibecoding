@@ -1,4 +1,4 @@
-import { ACTIVITY_LEVELS, GOALS, calculate } from './calculator.js';
+import { ACTIVITY_LEVELS, GOALS, calculate, calculateGoalTimeline } from './calculator.js';
 
 const form = document.querySelector('#calc-form');
 const result = document.querySelector('#result');
@@ -19,7 +19,21 @@ function readForm() {
     height: numberOrNaN(data.get('height')),
     activity: data.get('activity'),
     goal: data.get('goal'),
+    targetWeight: numberOrNaN(data.get('targetWeight')),
+    weeklyRate: Number(data.get('weeklyRate')),
   };
+}
+
+// Целевой вес необязателен: без него срок не считаем.
+function timelineFor(input) {
+  if (Number.isNaN(input.targetWeight)) return null;
+  return calculateGoalTimeline({
+    currentWeight: input.weight,
+    targetWeight: input.targetWeight,
+    weeklyRate: input.weeklyRate,
+    height: input.height,
+    startDate: new Date(),
+  });
 }
 
 function showErrors(errors) {
@@ -35,7 +49,30 @@ function showErrors(errors) {
 
 const fmt = (n) => n.toLocaleString('ru-RU');
 
-function render(res, goal) {
+function plural(n, one, few, many) {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}
+
+function timelineText({ direction, weightDiff, weeks, targetDate }) {
+  if (direction === 'reached') return 'Вы уже весите столько, сколько хотели. Цель достигнута!';
+  const verb = direction === 'lose' ? 'Сбросить' : 'Набрать';
+  const date = targetDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `${verb} ${fmt(weightDiff)} кг получится примерно за ${weeks} ${plural(weeks, 'неделю', 'недели', 'недель')} — к ${date}`;
+}
+
+function renderTimeline(timeline) {
+  const block = result.querySelector('[data-timeline]');
+  block.hidden = timeline === null;
+  if (timeline === null) return;
+  block.querySelector('[data-timeline-text]').textContent = timelineText(timeline);
+  block.querySelector('[data-low-bmi]').hidden = !timeline.lowTargetBmi;
+}
+
+function render(res, goal, timeline) {
   const { protein, fat, carbs } = res.macros;
   const total = protein * 4 + fat * 9 + carbs * 4 || 1;
   const pct = (kcal) => Math.round((kcal / total) * 100);
@@ -55,6 +92,7 @@ function render(res, goal) {
   bar.style.setProperty('--c', `${pct(carbs * 4)}%`);
 
   result.querySelector('[data-note]').hidden = !res.limitedByMinimum;
+  renderTimeline(timeline);
   result.hidden = false;
 }
 
@@ -62,13 +100,15 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   const input = readForm();
   const res = calculate(input);
-  if (!res.ok) {
-    showErrors(res.errors);
+  const timeline = timelineFor(input);
+  if (!res.ok || timeline?.ok === false) {
+    // Ошибки основного расчёта важнее: текущий вес и рост проверяются там.
+    showErrors({ ...timeline?.errors, ...res.errors });
     result.hidden = true;
     return;
   }
   showErrors({});
-  render(res, input.goal);
+  render(res, input.goal, timeline);
   result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 

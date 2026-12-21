@@ -62,7 +62,9 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; }
 
 .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.row-2 { grid-template-columns: repeat(2, 1fr); }
 @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+.optional { color: var(--muted); font-weight: 400; }
 
 input[type="number"], select {
   font: inherit;
@@ -137,6 +139,9 @@ button {
 .dot.p { background: var(--protein); }
 .dot.f { background: var(--fat); }
 .dot.c { background: var(--carbs); }
+
+.timeline { margin: 0; }
+.timeline b { font-variant-numeric: tabular-nums; }
 
 .note { margin: 16px 0 0; padding: 12px; border-radius: 8px; background: var(--accent-soft); font-size: 0.9rem; }
 
